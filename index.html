@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>Spock vs. Borg – Finale</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;}
+body{font-family:'Share Tech Mono',monospace;color:#e0f0ff;display:flex;flex-direction:column;align-items:center;background:#00010a;}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,1,15,0.97);z-index:300;gap:0.9rem;padding:1.2rem;text-align:center;}
+.screen{display:none;}
+#scr-start{display:flex;}
+.scr-title{font-family:'Orbitron',monospace;font-size:clamp(1.3rem,4.5vw,2.6rem);font-weight:900;letter-spacing:0.06em;line-height:1.15;}
+.scr-sub{font-size:clamp(0.68rem,1.7vw,0.88rem);color:#7ab8d0;max-width:520px;line-height:1.7;}
+.scr-btn{font-family:'Orbitron',monospace;font-size:0.82rem;padding:0.6rem 1.8rem;background:transparent;border:2px solid #00e5ff;color:#00e5ff;cursor:pointer;letter-spacing:0.1em;transition:all 0.2s;margin-top:0.3rem;}
+.scr-btn:hover,.scr-btn:active{background:rgba(0,229,255,0.12);}
+.scr-btn.red{border-color:#ff3355;color:#ff3355;}.scr-btn.green{border-color:#00ff88;color:#00ff88;}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;max-width:480px;font-size:0.7rem;text-align:left;}
+.info-card{border:1px solid rgba(255,255,255,0.12);padding:0.5rem 0.65rem;border-radius:3px;line-height:1.65;background:rgba(255,255,255,0.03);}
+.info-card b{color:#00e5ff;}
+#hud{width:100%;max-width:900px;display:flex;align-items:center;gap:0.35rem;padding:0.3rem 0.55rem;background:rgba(0,5,20,0.95);border-bottom:1px solid rgba(0,180,255,0.2);flex-wrap:wrap;z-index:10;flex-shrink:0;}
+.hud-block{display:flex;flex-direction:column;gap:1px;min-width:75px;}
+.hud-label{font-size:0.56rem;color:#3a7a9a;letter-spacing:0.07em;}
+.hud-bar-wrap{height:7px;background:#061520;border:1px solid #0a3050;border-radius:2px;overflow:hidden;width:100%;}
+.hud-bar{height:100%;border-radius:2px;transition:width 0.25s;}
+.bar-spock{background:linear-gradient(90deg,#00aaff,#44ddff);}
+.bar-borg{background:linear-gradient(90deg,#44ff44,#00cc44);}
+.bar-earth{background:linear-gradient(90deg,#00ff88,#44ffaa);}
+.hud-val{font-family:'Orbitron',monospace;font-size:0.62rem;font-weight:700;color:#00e5ff;}
+.hud-sep{color:#0a3050;font-size:1.1rem;align-self:center;}
+.hud-score-val{font-family:'Orbitron',monospace;font-size:0.95rem;font-weight:900;color:#ffd700;}
+#game-wrap{width:100%;max-width:900px;flex:1;position:relative;overflow:hidden;min-height:0;}
+canvas{display:block;width:100%;height:100%;}
+#quiz-overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,2,18,0.9);z-index:50;gap:0.75rem;padding:1rem 1.1rem;}
+#quiz-overlay.active{display:flex;}
+#quiz-phase-label{font-size:0.62rem;letter-spacing:0.15em;color:#ff9900;font-family:'Orbitron',monospace;}
+#quiz-timer-bar-wrap{width:90%;max-width:480px;height:6px;background:#061520;border:1px solid #0a3050;border-radius:3px;overflow:hidden;}
+#quiz-timer-bar{height:100%;background:#00e5ff;border-radius:3px;transition:width 0.08s linear;}
+#quiz-question{font-size:clamp(0.78rem,1.9vw,0.98rem);color:#e0f4ff;text-align:center;max-width:480px;line-height:1.6;font-weight:bold;}
+#quiz-answers{display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;width:92%;max-width:480px;}
+.ans-btn{padding:0.55rem 0.45rem;border:1px solid rgba(0,180,255,0.35);background:rgba(0,20,50,0.85);color:#a0d8e0;font-family:'Share Tech Mono',monospace;font-size:clamp(0.63rem,1.4vw,0.78rem);cursor:pointer;transition:all 0.15s;border-radius:3px;text-align:center;line-height:1.4;touch-action:manipulation;}
+.ans-btn:hover,.ans-btn:active{border-color:#00e5ff;color:#fff;background:rgba(0,100,200,0.28);}
+.ans-btn.correct{border-color:#00ff88 !important;color:#00ff88 !important;background:rgba(0,255,136,0.12);}
+.ans-btn.wrong{border-color:#ff3355 !important;color:#ff3355 !important;background:rgba(255,51,85,0.1);}
+.ans-btn:disabled{cursor:default;}
+#quiz-feedback{font-size:0.76rem;min-height:1.1em;text-align:center;max-width:460px;line-height:1.5;}
+#critical-flash{position:absolute;inset:0;pointer-events:none;z-index:60;opacity:0;transition:opacity 0.3s;}
+#dpad{position:absolute;bottom:14px;left:14px;width:140px;height:140px;z-index:30;touch-action:none;display:none;}
+#dpad-ring{position:absolute;inset:0;border-radius:50%;background:rgba(0,180,255,0.07);border:2px solid rgba(0,180,255,0.28);}
+#dpad-thumb{position:absolute;width:48px;height:48px;border-radius:50%;background:rgba(0,180,255,0.22);border:2px solid rgba(0,220,255,0.65);left:46px;top:46px;pointer-events:none;}
+.dpad-arrow{position:absolute;font-size:0.95rem;color:rgba(0,200,255,0.45);pointer-events:none;}
+#arr-u{top:5px;left:50%;transform:translateX(-50%);}
+#arr-d{bottom:5px;left:50%;transform:translateX(-50%);}
+#arr-l{left:5px;top:50%;transform:translateY(-50%);}
+#arr-r{right:5px;top:50%;transform:translateY(-50%);}
+#ctrl-hint{position:absolute;top:6px;right:8px;font-size:0.57rem;color:rgba(0,180,255,0.38);pointer-events:none;z-index:25;line-height:1.8;text-align:right;}
+.float-text{position:absolute;pointer-events:none;font-family:'Orbitron',monospace;font-weight:700;font-size:0.88rem;animation:floatUp 1.4s ease-out forwards;z-index:40;}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(1);}100%{opacity:0;transform:translateY(-68px) scale(1.15);}}
+#scanlines{position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,200,180,0.012) 2px,rgba(0,200,180,0.012) 4px);pointer-events:none;z-index:500;}
+</style>
+</head>
+<body>
+<div id="scanlines"></div>
+<div class="screen" id="scr-start">
+  <div class="scr-title" style="color:#00e5ff;">SPOCK VS. BORG<br><span style="font-size:0.48em;color:#ff9900;letter-spacing:0.18em;">— FINALER KAMPF —</span></div>
+  <div class="scr-sub">Die Borg greifen die Erde an! Steure Spocks Raumschiff, schieße auf die Borg und beantworte Quizfragen für kritische Treffer!</div>
+  <div class="info-grid">
+    <div class="info-card"><b>🕹 Steuerung</b><br>Tastatur: WASD / Pfeiltasten<br>iPad: Touch-Joystick (links unten)</div>
+    <div class="info-card"><b>⚡ Dauerschuss</b><br>Spock zielt & schießt automatisch<br>1 Treffer = 1 LP Schaden</div>
+    <div class="info-card"><b>❓ Quiz</b><br>Richtig → kritischer Treffer –100 LP Borg<br>Falsch / keine Antwort → –100 LP Spock</div>
+    <div class="info-card"><b>🎯 Sieg / Niederlage</b><br>Borg auf 0 LP = Sieg<br>Spock oder Erde auf 0 = Niederlage</div>
+  </div>
+  <button class="scr-btn green" id="btn-start">▶ KAMPF BEGINNEN</button>
+</div>
+<div class="screen" id="scr-lose">
+  <div class="scr-title" style="color:#ff3355;">NIEDERLAGE</div>
+  <div class="scr-sub" id="lose-msg">Die Borg haben gewonnen.</div>
+  <div id="lose-stats" style="font-size:0.78rem;color:#7ab8d0;line-height:2;"></div>
+  <button class="scr-btn red" id="btn-restart-lose">&#x21BA; NEU STARTEN</button>
+</div>
+<div class="screen" id="scr-win">
+  <div class="scr-title" style="color:#00ff88;">SIEG!</div>
+  <div class="scr-sub">Faszinierend. Die Borg wurden abgewehrt. Die Erde ist gerettet!</div>
+  <div id="win-stats" style="font-size:0.78rem;color:#a0d8c0;line-height:2;"></div>
+  <button class="scr-btn green" id="btn-restart-win">&#x21BA; NOCHMAL SPIELEN</button>
+</div>
+<div id="hud">
+  <div class="hud-block" style="min-width:105px;">
+    <span class="hud-label">SPOCK LP</span>
+    <div class="hud-bar-wrap"><div class="hud-bar bar-spock" id="bar-spock" style="width:100%"></div></div>
+    <span class="hud-val" id="val-spock">1000</span>
+  </div>
+  <span class="hud-sep">|</span>
+  <div class="hud-block" style="min-width:105px;">
+    <span class="hud-label">BORG LP</span>
+    <div class="hud-bar-wrap"><div class="hud-bar bar-borg" id="bar-borg" style="width:100%"></div></div>
+    <span class="hud-val" id="val-borg">1000</span>
+  </div>
+  <span class="hud-sep">|</span>
+  <div class="hud-block" style="min-width:105px;">
+    <span class="hud-label">ERDE HP</span>
+    <div class="hud-bar-wrap"><div class="hud-bar bar-earth" id="bar-earth" style="width:100%"></div></div>
+    <span class="hud-val" id="val-earth">1000</span>
+  </div>
+  <span class="hud-sep">|</span>
+  <div class="hud-block"><span class="hud-label">RICHTIG</span><span class="hud-val" id="val-correct" style="color:#00ff88;">0</span></div>
+  <div class="hud-block"><span class="hud-label">FALSCH</span><span class="hud-val" id="val-wrong" style="color:#ff4466;">0</span></div>
+  <span class="hud-sep">|</span>
+  <div class="hud-block" style="margin-left:auto;">
+    <span class="hud-label" style="text-align:right;">SCORE</span>
+    <span class="hud-score-val" id="val-score">0</span>
+  </div>
+</div>
+<div id="game-wrap">
+  <canvas id="canvas"></canvas>
+  <div id="dpad">
+    <div id="dpad-ring"></div>
+    <div id="dpad-thumb"></div>
+    <span class="dpad-arrow" id="arr-u">&#9650;</span>
+    <span class="dpad-arrow" id="arr-d">&#9660;</span>
+    <span class="dpad-arrow" id="arr-l">&#9664;</span>
+    <span class="dpad-arrow" id="arr-r">&#9654;</span>
+  </div>
+  <div id="ctrl-hint">WASD&nbsp;/&nbsp;&#8593;&#8595;&#8592;&#8594;&nbsp;steuern</div>
+  <div id="quiz-overlay">
+    <div id="quiz-phase-label">ATMOSPHÄREN-QUIZ</div>
+    <div id="quiz-timer-bar-wrap"><div id="quiz-timer-bar"></div></div>
+    <div id="quiz-question"></div>
+    <div id="quiz-answers"></div>
+    <div id="quiz-feedback"></div>
+  </div>
+  <div id="critical-flash"></div>
+</div>
+<script>
+const ALL_QUESTIONS=[
+  {q:"In welcher Höhe endet die Troposphäre?",a:["8–18 km","5–15 km","18–28 km","100 km"],c:0},
+  {q:"Welches Gas kommt am meisten in der Atmosphäre vor?",a:["Sauerstoff","Stickstoff","Argon","Kohlenstoffdioxid"],c:1},
+  {q:"Wie nennt man die unterste Schicht der Atmosphäre?",a:["Exosphäre","Thermosphäre","Mesosphäre","Troposphäre"],c:3},
+  {q:"Was folgt direkt auf die Stratosphäre?",a:["Troposphäre","Stratopause","Mesosphäre","Tropopause"],c:2},
+  {q:"Welches Gas treiben Kühe & Industrie zur Erderhitzung bei?",a:["FCKW","Stickoxide","Methan","Argon"],c:2},
+  {q:"Was misst ein Barometer?",a:["Luftfeuchtigkeit","Luftdruck","Lufthöhe","Luftspannung"],c:1},
+  {q:"Was passiert mit zunehmender Höhe in der Troposphäre?",a:["Temp.↑ & Druck↑","Temp.↓ & Druck↑","Temp.↑ & Druck↓","Temp.↓ & Druck↓"],c:3},
+  {q:"Wie groß ist der Luftdruck auf Meereshöhe?",a:["10 hPa","103 hPa","10003 hPa","1013 hPa"],c:3},
+  {q:"Warum ist die Stratosphäre wärmer als die Troposphäre?",a:["Terrestrische Ausstrahlung","Pupsende Kühe","Chem. Prozesse in der Ozonschicht","Falsche Messdaten"],c:2},
+  {q:"Aus wie vielen Sauerstoffatomen besteht Ozon?",a:["2","3","4","5"],c:1},
+  {q:"Wie nennt man O· + O₂ → O₃?",a:["Sauerstoffumwandlung","Ozonaufbau","Ozonabbau","Sauerstoffzerrung"],c:1},
+  {q:"Welche Strahlung wird nur TEILWEISE von der Ozonschicht absorbiert?",a:["UV-A","UV-B","UV-C","UV-D"],c:1},
+  {q:"Welche Strahlung wird NICHT von der Ozonschicht absorbiert?",a:["UV-A","UV-B","UV-C","UV-D"],c:0},
+  {q:"In welcher Sphäre verglühen Meteore?",a:["Stratosphäre","Mesosphäre","Thermosphäre","Exosphäre"],c:1},
+  {q:"In welcher Sphäre entstehen Polarlichter?",a:["Stratosphäre","Mesosphäre","Thermosphäre","Exosphäre"],c:2},
+  {q:"Was bedeutet ein Albedo-Effekt von 0,4?",a:["Reflexion 40%","Absorption 40%","Reflexion 60%","Absorption 60%"],c:0},
+  {q:"Welcher Untergrund hat den höchsten Albedo?",a:["Wald","Ackerland","Wasser","Eis"],c:3},
+  {q:"Welcher Untergrund hat den niedrigsten Albedo?",a:["Wald","Ackerland","Wasser","Eis"],c:2},
+  {q:"Was hat einen Albedo von 100%?",a:["Schwarzer Körper","Weißer Körper","Neuschnee","Heller Sand"],c:1},
+  {q:"Was hat einen Albedo von 0,4–0,7?",a:["Eis","Ackerland","Neuschnee","Wald"],c:0},
+  {q:"Wie lässt sich solare Strahlung charakterisieren?",a:["kurzwellig & weniger energiereich","kurzwellig & energiereich","langwellig & weniger energiereich","langwellig & energiereich"],c:1},
+  {q:"Wie lässt sich terrestrische Ausstrahlung charakterisieren?",a:["kurzwellig & energiereich","kurzwellig & weniger energiereich","langwellig & energiereich","langwellig & weniger energiereich"],c:3},
+  {q:"Ungefähre Grenze unserer Atmosphäre?",a:["10 km","100 km","1000 km","10.000 km"],c:1},
+  {q:"Was würde OHNE Treibhausgase passieren?",a:["Glob. Temp. sinkt stark","Glob. Temp. steigt zu stark","Der Erde geht es sehr gut","Erde dreht sich doppelt so schnell"],c:0},
+  {q:"Was passiert mit ZU VIELEN Treibhausgasen?",a:["Glob. Temp. sinkt stark","Glob. Temp. steigt zu stark","Der Erde geht es sehr gut","Erde dreht sich doppelt so schnell"],c:1},
+  {q:"Was passiert mit einem Großteil der solaren Strahlung?",a:["Absorption durch Wolken","Absorption durch Erdoberfläche","Reflexion von Wolken","Reflexion an Erdoberfläche"],c:1},
+  {q:"Was passiert mit einem Großteil der terrestrischen Ausstrahlung?",a:["Absorption durch Wolken","Abstrahlung ins Weltall","Gegenstrahlung zur Oberfläche","Wird zu solarer Strahlung"],c:2},
+  {q:"Was ist Konvektion?",a:["Aufsteigende Kaltluft","Absinkende Kaltluft","Aufsteigende Warmluft","Absinkende Warmluft"],c:2},
+  {q:"Was kann aus Evapotranspiration folgen?",a:["Wolkenbildung","Gesteinsbildung","Emissionsbildung","Ozonbildung"],c:0},
+  {q:"Durchschnittlich empfangene Strahlungsenergie (W/m²)?",a:["80","333","341","239"],c:2},
+  {q:"Einheit für Strahlungsenergie?",a:["Watt/Meter","Watt/cm²","Pascal/m²","Watt/m²"],c:3},
+  {q:"Welche Sphäre liegt direkt ÜBER der Mesosphäre?",a:["Stratosphäre","Thermosphäre","Troposphäre","Exosphäre"],c:1},
+  {q:"Welche Sphäre liegt direkt UNTER der Mesosphäre?",a:["Stratosphäre","Thermosphäre","Troposphäre","Exosphäre"],c:0},
+  {q:"Welche Sphäre liegt direkt UNTER der Exosphäre?",a:["Stratosphäre","Mesosphäre","Troposphäre","Thermosphäre"],c:3},
+];
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+ 
+// ── Canvas ──
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d');
+const wrap=document.getElementById('game-wrap');
+let W=1,H=1,DPR=window.devicePixelRatio||1;
+function resize(){
+  const r=wrap.getBoundingClientRect();
+  W=Math.max(r.width,1); H=Math.max(r.height,1);
+  canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR);
+  canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  ctx.setTransform(1,0,0,1,0,0); ctx.scale(DPR,DPR);
+}
+resize();
+window.addEventListener('resize',()=>{resize();if(G&&G.running)clampSpock();});
+ 
+// ── Static stars (never reassigned) ──
+const STARS=(()=>{const a=[];for(let i=0;i<140;i++)a.push({xf:Math.random(),yf:Math.random(),s:Math.random()*1.4+0.3,blink:Math.random()*300});return a;})();
+ 
+// ── Keyboard ──
+const keys={};
+window.addEventListener('keydown',e=>{keys[e.key]=true;});
+window.addEventListener('keyup',e=>{keys[e.key]=false;});
+ 
+// ── Touch joystick ──
+let padDX=0,padDY=0,padActive=false,padTouchId=-1,padCX=0,padCY=0;
+const dpad=document.getElementById('dpad');
+const dthumb=document.getElementById('dpad-thumb');
+const PAD_R=65;
+function isTouchDevice(){return('ontouchstart' in window)||navigator.maxTouchPoints>0;}
+function showDPad(){dpad.style.display='block';document.getElementById('ctrl-hint').style.display='none';}
+function movePad(cx,cy){
+  const dx=cx-padCX,dy=cy-padCY,dist=Math.hypot(dx,dy);
+  const ang=Math.atan2(dy,dx),cap=Math.min(dist,PAD_R);
+  padDX=dist>5?Math.cos(ang):0; padDY=dist>5?Math.sin(ang):0;
+  dthumb.style.left=(70+Math.cos(ang)*cap-24)+'px';
+  dthumb.style.top=(70+Math.sin(ang)*cap-24)+'px';
+}
+function releasePad(){padActive=false;padTouchId=-1;padDX=0;padDY=0;dthumb.style.left='46px';dthumb.style.top='46px';}
+wrap.addEventListener('touchstart',e=>{
+  for(const t of e.changedTouches){
+    const r=dpad.getBoundingClientRect();
+    if(t.clientX>=r.left-25&&t.clientX<=r.right+25&&t.clientY>=r.top-25&&t.clientY<=r.bottom+25){
+      padActive=true;padTouchId=t.identifier;
+      padCX=r.left+r.width/2;padCY=r.top+r.height/2;
+      movePad(t.clientX,t.clientY);e.preventDefault();
+    }
+  }
+},{passive:false});
+wrap.addEventListener('touchmove',e=>{
+  for(const t of e.changedTouches)if(t.identifier===padTouchId){movePad(t.clientX,t.clientY);e.preventDefault();}
+},{passive:false});
+wrap.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===padTouchId)releasePad();},{passive:true});
+wrap.addEventListener('touchcancel',e=>{for(const t of e.changedTouches)if(t.identifier===padTouchId)releasePad();},{passive:true});
+ 
+function inputDX(){if(keys['ArrowRight']||keys['d']||keys['D'])return 1;if(keys['ArrowLeft']||keys['a']||keys['A'])return -1;return padDX;}
+function inputDY(){if(keys['ArrowDown']||keys['s']||keys['S'])return 1;if(keys['ArrowUp']||keys['w']||keys['W'])return -1;return padDY;}
+ 
+// ── State ──
+const MAX_HP=1000,MAX_EARTH=1000;
+let G={running:false,gameOverTriggered:false};
+function clampSpock(){G.spockX=Math.max(40,Math.min(W-40,G.spockX));G.spockY=Math.max(40,Math.min(H-40,G.spockY));}
+ 
+function initState(){
+  G={
+    running:false,gameOverTriggered:false,
+    spockHP:MAX_HP,borgHP:MAX_HP,earthHP:MAX_EARTH,
+    score:0,correctCount:0,wrongCount:0,
+    quizActive:false,quizPhase:'question',
+    quizQueue:shuffle([...ALL_QUESTIONS]),quizIdx:0,
+    currentQ:null,chosenIdx:-1,
+    nextQuizIn:300+Math.floor(Math.random()*120),
+    bullets:[],borgShots:[],emissions:[],explosions:[],
+    frame:0,
+    spockX:W*0.18,spockY:H*0.65,spockVX:0,spockVY:0,
+    borgX:W*0.73,borgY:H*0.25,borgBob:0,
+    borgShootTimer:0,borgShootInterval:85,
+    borgEmitTimer:0,borgEmitInterval:175,
+  };
+}
+ 
+// ── Physics ──
+const SPD=3.5;
+function updateSpock(){
+  if(!G.running||G.quizActive)return;
+  const dx=inputDX(),dy=inputDY();
+  const len=Math.hypot(dx,dy)||1;
+  G.spockVX+=(dx/len*SPD-G.spockVX)*0.18;
+  G.spockVY+=(dy/len*SPD-G.spockVY)*0.18;
+  if(!dx&&!dy&&!padActive){G.spockVX*=0.91;G.spockVY*=0.91;G.spockVY+=Math.sin(G.frame*0.025)*0.04;}
+  G.spockX+=G.spockVX;G.spockY+=G.spockVY;
+  clampSpock();
+  if(G.frame%8===0){
+    const ang=Math.atan2(G.borgY-G.spockY,G.borgX-G.spockX);
+    G.bullets.push({x:G.spockX+28*Math.cos(ang),y:G.spockY+28*Math.sin(ang),vx:Math.cos(ang)*7,vy:Math.sin(ang)*7,r:3,life:160});
+  }
+}
+function updateBorg(){
+  if(!G.running)return;
+  G.borgX=W*0.73+Math.sin(G.frame*0.013)*W*0.07;
+  G.borgY=H*0.25+Math.sin(G.frame*0.017)*H*0.07;
+  G.borgBob=Math.sin(G.frame*0.04)*4;
+  G.borgShootTimer++;
+  if(G.borgShootTimer>=G.borgShootInterval&&!G.quizActive){
+    G.borgShootTimer=0;G.borgShootInterval=65+Math.floor(Math.random()*55);
+    const ang=Math.atan2(G.spockY-G.borgY,G.spockX-G.borgX);
+    G.borgShots.push({x:G.borgX,y:G.borgY,vx:Math.cos(ang)*4.5,vy:Math.sin(ang)*4.5,r:5,life:180,dmg:8});
+  }
+  G.borgEmitTimer++;
+  if(G.borgEmitTimer>=G.borgEmitInterval){
+    G.borgEmitTimer=0;G.borgEmitInterval=140+Math.floor(Math.random()*90);
+    G.emissions.push({x:G.borgX,y:G.borgY+20,tx:W*0.25+Math.random()*W*0.5,ty:H*0.97,prog:0,speed:0.006+Math.random()*0.003,dmg:15});
+  }
+}
+function updateBullets(){
+  for(let i=G.bullets.length-1;i>=0;i--){
+    const b=G.bullets[i];b.x+=b.vx;b.y+=b.vy;b.life--;
+    if(b.life<=0||b.x>W+20||b.y<-20||b.y>H+20){G.bullets.splice(i,1);continue;}
+    if(Math.abs(b.x-G.borgX)<52&&Math.abs(b.y-G.borgY)<44){
+      G.bullets.splice(i,1);G.borgHP=Math.max(0,G.borgHP-1);G.score+=1;
+      if(Math.random()<0.1)spawnEx(G.borgX+(Math.random()-.5)*46,G.borgY+(Math.random()-.5)*36,7,'#44ff88');
+      updateHUD();if(G.borgHP<=0&&!G.gameOverTriggered)triggerWin();
+    }
+  }
+  for(let i=G.borgShots.length-1;i>=0;i--){
+    const b=G.borgShots[i];b.x+=b.vx;b.y+=b.vy;b.life--;
+    if(b.life<=0||b.x<-20||b.y>H+20){G.borgShots.splice(i,1);continue;}
+    if(Math.abs(b.x-G.spockX)<38&&Math.abs(b.y-G.spockY)<28){
+      G.borgShots.splice(i,1);G.spockHP=Math.max(0,G.spockHP-b.dmg);
+      spawnEx(G.spockX+(Math.random()-.5)*28,G.spockY+(Math.random()-.5)*18,10,'#ff4466');
+      spawnFlt(G.spockX,G.spockY-22,'-'+b.dmg,'#ff4466');
+      updateHUD();if(G.spockHP<=0&&!G.gameOverTriggered)triggerLose('Spocks Raumschiff wurde zerstört!');
+    }
+  }
+  for(let i=G.emissions.length-1;i>=0;i--){
+    const em=G.emissions[i];em.prog+=em.speed;
+    if(em.prog>=1){
+      G.emissions.splice(i,1);G.earthHP=Math.max(0,G.earthHP-em.dmg);
+      spawnFlt(em.tx,H*0.91,'-'+em.dmg+' 🌍','#ff8800');
+      updateHUD();if(G.earthHP<=0&&!G.gameOverTriggered)triggerLose('Die Erde hat zu viele Emissionen erhalten!');
+    }
+  }
+}
+function spawnEx(x,y,r,col){G.explosions.push({x,y,r,maxR:r+14+Math.random()*10,col,life:20,maxLife:20});}
+function spawnFlt(x,y,text,col){
+  const el=document.createElement('div');el.className='float-text';
+  el.style.cssText='left:'+Math.round(x-20)+'px;top:'+Math.round(y)+'px;color:'+col+';';
+  el.textContent=text;wrap.appendChild(el);setTimeout(()=>{if(el.parentNode)el.remove();},1500);
+}
+ 
+// ── Quiz ──
+let _ti=null;
+function startTimer(s,col,cb){
+  clearTmr();
+  const bar=document.getElementById('quiz-timer-bar');
+  bar.style.background=col;bar.style.width='100%';
+  const tot=s*60;let el=0;
+  _ti=setInterval(()=>{el++;bar.style.width=Math.max(0,100-(el/tot)*100)+'%';if(el>=tot){clearInterval(_ti);_ti=null;cb();}},1000/60);
+}
+function clearTmr(){if(_ti){clearInterval(_ti);_ti=null;}}
+function triggerQuiz(){
+  if(G.quizActive||G.gameOverTriggered)return;
+  G.quizActive=true;G.quizPhase='question';
+  if(G.quizIdx>=G.quizQueue.length){G.quizQueue=shuffle([...ALL_QUESTIONS]);G.quizIdx=0;}
+  G.currentQ=G.quizQueue[G.quizIdx++];G.chosenIdx=-1;
+  document.getElementById('quiz-overlay').classList.add('active');
+  document.getElementById('quiz-phase-label').textContent='⚠ KRITISCHER MOMENT — FRAGE';
+  document.getElementById('quiz-question').textContent=G.currentQ.q;
+  document.getElementById('quiz-answers').innerHTML='';
+  document.getElementById('quiz-feedback').textContent='';
+  startTimer(5,'#ff9900',showAnswers);
+}
+function showAnswers(){
+  G.quizPhase='answers';
+  document.getElementById('quiz-phase-label').textContent='ANTWORTE JETZT — 5 SEKUNDEN!';
+  const ac=document.getElementById('quiz-answers');ac.innerHTML='';
+  G.currentQ.a.forEach((txt,i)=>{
+    const btn=document.createElement('button');btn.className='ans-btn';btn.textContent=txt;
+    btn.addEventListener('click',()=>selectAnswer(i));
+    btn.addEventListener('touchstart',(e)=>{e.preventDefault();selectAnswer(i);},{passive:false});
+    ac.appendChild(btn);
+  });
+  startTimer(5,'#00e5ff',()=>{if(G.chosenIdx===-1)resolveQuiz(-1);});
+}
+function selectAnswer(idx){if(G.chosenIdx!==-1||G.quizPhase!=='answers')return;clearTmr();G.chosenIdx=idx;resolveQuiz(idx);}
+function resolveQuiz(idx){
+  clearTmr();const correct=G.currentQ.c;
+  const btns=document.querySelectorAll('.ans-btn');btns.forEach(b=>b.disabled=true);
+  if(idx>=0)btns[idx]&&btns[idx].classList.add(idx===correct?'correct':'wrong');
+  btns[correct]&&btns[correct].classList.add('correct');
+  if(idx===correct){
+    G.borgHP=Math.max(0,G.borgHP-100);G.correctCount++;G.score+=150;
+    document.getElementById('quiz-feedback').style.color='#00ff88';
+    document.getElementById('quiz-feedback').textContent='✓ KORREKT! Kritischer Treffer: -100 LP Borg!';
+    flashCrit('#00ff88');spawnEx(G.borgX,G.borgY,28,'#00ff88');spawnFlt(G.borgX,G.borgY-42,'-100 LP','#00ff88');
+    updateHUD();if(G.borgHP<=0&&!G.gameOverTriggered){setTimeout(triggerWin,800);return;}
+  } else {
+    G.spockHP=Math.max(0,G.spockHP-100);G.wrongCount++;
+    document.getElementById('quiz-feedback').style.color='#ff4466';
+    const ans=G.currentQ.a[correct];
+    document.getElementById('quiz-feedback').textContent=(idx===-1?'✗ KEINE ANTWORT! Richtig: ':'✗ FALSCH! Richtig: ')+'"'+ans+'" — Borg kritischer Treffer!';
+    flashCrit('#ff3355');spawnEx(G.spockX,G.spockY,28,'#ff3355');spawnFlt(G.spockX,G.spockY-42,'-100 LP','#ff4466');
+    updateHUD();if(G.spockHP<=0&&!G.gameOverTriggered){setTimeout(()=>triggerLose('Spock wurde im kritischen Treffer zerstört!'),800);return;}
+  }
+  setTimeout(()=>{document.getElementById('quiz-overlay').classList.remove('active');G.quizActive=false;G.nextQuizIn=220+Math.floor(Math.random()*200);},2200);
+}
+function flashCrit(col){
+  const el=document.getElementById('critical-flash');
+  const r=parseInt(col.slice(1,3),16),g=parseInt(col.slice(3,5),16),b=parseInt(col.slice(5,7),16);
+  el.style.background='rgba('+r+','+g+','+b+',0.18)';el.style.opacity='1';setTimeout(()=>el.style.opacity='0',450);
+}
+window.addEventListener('keydown',e=>{
+  if(!G.quizActive||G.quizPhase!=='answers')return;
+  const m={'1':0,'2':1,'3':2,'4':3,'a':0,'b':1,'c':2,'d':3};
+  const idx=m[e.key.toLowerCase()];if(idx!==undefined)selectAnswer(idx);
+});
+ 
+// ── Draw ──
+function drawBG(){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#00010f');g.addColorStop(0.5,'#010215');g.addColorStop(0.85,'#010a05');g.addColorStop(1,'#020e06');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  for(const s of STARS){
+    const a=0.35+0.4*Math.sin((G.frame+s.blink)*0.045);
+    ctx.fillStyle='rgba(200,220,255,'+a.toFixed(2)+')';
+    ctx.beginPath();ctx.arc(s.xf*W,s.yf*H,s.s,0,Math.PI*2);ctx.fill();
+  }
+  const nb=ctx.createRadialGradient(W*0.62,H*0.28,10,W*0.62,H*0.28,180);
+  nb.addColorStop(0,'rgba(90,0,140,0.07)');nb.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=nb;ctx.fillRect(0,0,W,H);
+  const eg=ctx.createLinearGradient(0,H*0.86,0,H);
+  eg.addColorStop(0,'rgba(0,80,40,0)');eg.addColorStop(1,'rgba(0,150,60,0.28)');
+  ctx.fillStyle=eg;ctx.fillRect(0,H*0.86,W,H*0.14);
+  ctx.strokeStyle='rgba(0,200,80,0.32)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,H*0.95);ctx.lineTo(W,H*0.95);ctx.stroke();
+  ctx.fillStyle='rgba(0,200,80,0.28)';ctx.font='10px Share Tech Mono';ctx.textAlign='left';
+  ctx.fillText('ERDOBERFLÄCHE',6,H*0.95-4);
+}
+function drawSpock(){
+  const x=G.spockX,y=G.spockY;
+  ctx.save();ctx.translate(x,y);ctx.rotate(G.spockVY*0.04);
+  const eg=ctx.createRadialGradient(-28,0,2,-28,0,22);
+  eg.addColorStop(0,'rgba(0,150,255,0.85)');eg.addColorStop(1,'rgba(0,80,255,0)');
+  ctx.fillStyle=eg;ctx.beginPath();ctx.arc(-28,0,22,0,Math.PI*2);ctx.fill();
+  const pl=18+Math.sin(G.frame*0.35)*7;
+  ctx.strokeStyle='rgba(0,200,255,0.65)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-20,0);ctx.lineTo(-20-pl,0);ctx.stroke();
+  ctx.fillStyle='#1a3a6a';ctx.beginPath();ctx.moveTo(35,0);ctx.lineTo(-20,-14);ctx.lineTo(-28,0);ctx.lineTo(-20,14);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#44aaff';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.fillStyle='#0d2545';ctx.fillRect(-22,-23,28,7);ctx.fillRect(-22,16,28,7);
+  ctx.strokeStyle='#2266aa';ctx.lineWidth=1;ctx.strokeRect(-22,-23,28,7);ctx.strokeRect(-22,16,28,7);
+  ctx.fillStyle='rgba(100,200,255,0.38)';ctx.beginPath();ctx.ellipse(10,0,12,7,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#88ccff';ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle='rgba(100,200,255,0.65)';ctx.font='bold 8px Share Tech Mono';ctx.textAlign='center';ctx.fillText('SPOCK',0,32);
+  ctx.restore();
+  // HP bar above ship
+  const sw=70,hf=G.spockHP/MAX_HP;
+  ctx.fillStyle='rgba(0,0,20,0.55)';ctx.fillRect(x-sw/2,y-46,sw,7);
+  ctx.fillStyle=hf>0.5?'#44aaff':hf>0.25?'#ffaa00':'#ff3355';ctx.fillRect(x-sw/2,y-46,sw*hf,7);
+  ctx.strokeStyle='rgba(100,180,255,0.38)';ctx.lineWidth=1;ctx.strokeRect(x-sw/2,y-46,sw,7);
+}
+function drawBorg(){
+  const x=G.borgX,y=G.borgY+G.borgBob;
+  ctx.save();ctx.translate(x,y);
+  const bg=ctx.createRadialGradient(0,0,8,0,0,68);
+  bg.addColorStop(0,'rgba(0,255,80,0.11)');bg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=bg;ctx.beginPath();ctx.arc(0,0,68,0,Math.PI*2);ctx.fill();
+  const sz=44;ctx.fillStyle='#0a1a0a';ctx.fillRect(-sz/2,-sz/2,sz,sz);
+  ctx.strokeStyle='rgba(0,200,80,0.65)';ctx.lineWidth=0.8;
+  for(let i=-sz/2;i<=sz/2;i+=11){ctx.beginPath();ctx.moveTo(i,-sz/2);ctx.lineTo(i,sz/2);ctx.stroke();ctx.beginPath();ctx.moveTo(-sz/2,i);ctx.lineTo(sz/2,i);ctx.stroke();}
+  ctx.strokeStyle='#00ff55';ctx.lineWidth=2;ctx.strokeRect(-sz/2,-sz/2,sz,sz);
+  ctx.save();ctx.rotate(G.frame*0.02);ctx.strokeStyle='rgba(0,255,80,0.45)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,33,0,Math.PI*2);ctx.stroke();ctx.restore();
+  ctx.fillStyle='rgba(0,255,80,0.88)';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(0,255,80,0.35)';ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();
+  const hf=G.borgHP/MAX_HP;
+  ctx.fillStyle='rgba(0,10,0,0.7)';ctx.fillRect(-30,-68,60,8);
+  ctx.fillStyle=hf>0.5?'#00ff55':hf>0.25?'#ffaa00':'#ff3355';ctx.fillRect(-30,-68,60*hf,8);
+  ctx.strokeStyle='rgba(0,255,80,0.4)';ctx.lineWidth=1;ctx.strokeRect(-30,-68,60,8);
+  ctx.fillStyle='rgba(0,255,80,0.65)';ctx.font='8px Share Tech Mono';ctx.textAlign='center';ctx.fillText('BORG',0,-78);
+  ctx.restore();
+}
+function drawBullets(){
+  for(const b of G.bullets){
+    ctx.shadowColor='#00aaff';ctx.shadowBlur=7;ctx.fillStyle='#88ddff';ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(100,180,255,0.28)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-b.vx*2.5,b.y-b.vy*2.5);ctx.stroke();ctx.shadowBlur=0;
+  }
+  for(const b of G.borgShots){ctx.shadowColor='#00ff55';ctx.shadowBlur=8;ctx.fillStyle='#88ff88';ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}
+}
+function drawEmissions(){
+  for(const em of G.emissions){
+    const cx=em.x+(em.tx-em.x)*em.prog,cy=em.y+(em.ty-em.y)*em.prog;
+    const mx=(em.x+em.tx)/2-70,my=(em.y+em.ty)/2;
+    ctx.strokeStyle='rgba(255,100,0,0.38)';ctx.lineWidth=2;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(em.x,em.y);ctx.quadraticCurveTo(mx,my,cx,cy);ctx.stroke();ctx.setLineDash([]);
+    ctx.shadowColor='#ff6600';ctx.shadowBlur=10;ctx.fillStyle='#ff8844';ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='rgba(255,140,0,0.75)';ctx.font='8px Share Tech Mono';ctx.textAlign='center';ctx.fillText('CO2',cx,cy-10);
+  }
+}
+function drawExplosions(){
+  for(let i=G.explosions.length-1;i>=0;i--){
+    const ex=G.explosions[i];ex.life--;
+    const t=ex.life/ex.maxLife,r=ex.r+(ex.maxR-ex.r)*(1-t);
+    ctx.save();ctx.globalAlpha=t*0.8;ctx.shadowColor=ex.col;ctx.shadowBlur=18;ctx.strokeStyle=ex.col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(ex.x,ex.y,r,0,Math.PI*2);ctx.stroke();ctx.restore();
+    if(ex.life<=0)G.explosions.splice(i,1);
+  }
+}
+ 
+// ── HUD ──
+function updateHUD(){
+  const sf=G.spockHP/MAX_HP,bf=G.borgHP/MAX_HP,ef=G.earthHP/MAX_EARTH;
+  document.getElementById('bar-spock').style.width=(sf*100)+'%';document.getElementById('val-spock').textContent=Math.max(0,G.spockHP);
+  document.getElementById('bar-spock').style.background=sf>0.5?'linear-gradient(90deg,#00aaff,#44ddff)':sf>0.25?'linear-gradient(90deg,#ffaa00,#ffdd44)':'linear-gradient(90deg,#ff3355,#ff6677)';
+  document.getElementById('bar-borg').style.width=(bf*100)+'%';document.getElementById('val-borg').textContent=Math.max(0,G.borgHP);
+  document.getElementById('bar-earth').style.width=(ef*100)+'%';document.getElementById('val-earth').textContent=Math.max(0,G.earthHP);
+  document.getElementById('bar-earth').style.background=ef>0.5?'linear-gradient(90deg,#00ff88,#44ffaa)':ef>0.25?'linear-gradient(90deg,#ffaa00,#ffdd44)':'linear-gradient(90deg,#ff3355,#ff6677)';
+  document.getElementById('val-score').textContent=G.score;
+  document.getElementById('val-correct').textContent=G.correctCount;
+  document.getElementById('val-wrong').textContent=G.wrongCount;
+}
+ 
+// ── Win/Lose ──
+function triggerWin(){
+  if(G.gameOverTriggered)return;G.gameOverTriggered=true;G.running=false;clearTmr();
+  document.getElementById('quiz-overlay').classList.remove('active');
+  document.getElementById('win-stats').innerHTML='Score: <b>'+G.score+'</b><br>Richtig: '+G.correctCount+' | Falsch: '+G.wrongCount+'<br>Spock LP: '+G.spockHP+' | Erde HP: '+G.earthHP;
+  setTimeout(()=>document.getElementById('scr-win').style.display='flex',600);
+}
+function triggerLose(reason){
+  if(G.gameOverTriggered)return;G.gameOverTriggered=true;G.running=false;clearTmr();
+  document.getElementById('quiz-overlay').classList.remove('active');
+  document.getElementById('lose-msg').textContent=reason;
+  document.getElementById('lose-stats').innerHTML='Score: <b>'+G.score+'</b><br>Richtig: '+G.correctCount+' | Falsch: '+G.wrongCount+'<br>Borg LP übrig: '+G.borgHP;
+  setTimeout(()=>document.getElementById('scr-lose').style.display='flex',600);
+}
+ 
+// ── Loop ──
+function loop(){
+  requestAnimationFrame(loop);
+  ctx.clearRect(0,0,W,H);
+  if(!G.running){
+    const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#00010f');g.addColorStop(1,'#010215');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    for(const s of STARS){ctx.fillStyle='rgba(200,220,255,0.35)';ctx.beginPath();ctx.arc(s.xf*W,s.yf*H,s.s,0,Math.PI*2);ctx.fill();}
+    return;
+  }
+  G.frame++;
+  drawBG();updateSpock();updateBorg();updateBullets();
+  if(!G.quizActive){G.nextQuizIn--;if(G.nextQuizIn<=0)triggerQuiz();}
+  drawEmissions();drawExplosions();drawBullets();drawSpock();drawBorg();
+  ctx.textAlign='left';
+}
+ 
+// ── Start ──
+function startGame(){
+  ['scr-start','scr-lose','scr-win'].forEach(id=>document.getElementById(id).style.display='none');
+  resize();initState();G.spockX=W*0.18;G.spockY=H*0.65;G.running=true;updateHUD();
+  if(isTouchDevice())showDPad();
+}
+document.getElementById('btn-start').addEventListener('click',startGame);
+document.getElementById('btn-restart-lose').addEventListener('click',startGame);
+document.getElementById('btn-restart-win').addEventListener('click',startGame);
+loop();
+</script>
+</body>
+</html>
